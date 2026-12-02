@@ -795,7 +795,7 @@ const V = {
         </div>` : `<div class="c">${tr("startImp")}</div>`);
     },
 
-      inv() {
+     inv() {
         const isBoss = role === "boss";
         if (!S.invs) S.invs = [];
 
@@ -824,6 +824,7 @@ const V = {
             let html = `<div class="c">`;
             html += `<h3><span>🤝 ${esc(inv.name)} (Homiy)</span> <button class="b b-sm b-out" onclick="window.activeInvId=null;render()">⬅️ Orqaga</button></h3>`;
             html += `<div class="mu" style="margin-bottom:12px">📞 Telefon: ${esc(inv.phone || "-")}</div>`;
+            
             html += `<div class="g3">`;
             html += st("Kiritgan sarmoyasi (+)", totIn);
             html += st("Yechib olgan pullari (-)", totOut);
@@ -844,7 +845,7 @@ const V = {
                 html += `<button class="b b-bad" style="flex:1" onclick="invMoney('${inv.id}', 'out')">📤 Yechib oldi (-)</button>`;
                 html += `</div></div>`;
             } else {
-                html += `<div class="c" style="background:#0b1120;margin-top:14px"><p class="mu" style="margin:0">⚠️ Menejerlar faqat hisobotni ko'rishi mumkin.</p></div>`;
+                html += `<div class="c" style="background:#0b1120;margin-top:14px"><p class="mu" style="margin:0;color:var(--ac)">ℹ️ Siz bu sahifada faqat hisobotni kuzatmoqdasiz.</p></div>`;
             }
             
             html += `<h4 style="margin-top:18px">📦 Homiyga biriktirilgan tovarlar:</h4>`;
@@ -860,7 +861,7 @@ const V = {
             }
             
             if (myLots.length > 0) {
-                html += `<div class="tw"><table><tr><th>Tovar</th><th>Homiy Tikdi</th><th>Sotildi</th><th>Foyda Ulushi</th><th>Bo'shab Qaytdi</th>${isBoss ? '<th></th>' : ''}</tr>`;
+                html += `<div class="tw"><table><tr><th>Tovar</th><th>Homiy Tikdi</th><th>Sotildi</th><th>Foyda Ulushi</th><th>Bo'shab Qaytdi</th>${isBoss ? '<th>Amallar</th>' : ''}</tr>`;
                 html += myLots.map(l => {
                     const sq = sold(l, null);
                     const tq = tot(l);
@@ -877,7 +878,10 @@ const V = {
                     row += `<td class="mu">${pct}%</td>`;
                     row += `<td><b style="color:var(--ok)">+${f(ret)} ${S.cur}</b></td>`;
                     if (isBoss) {
-                        row += `<td class="r"><button class="b b-sm b-out" title="Bekor qilish" onclick="if(confirm('Bu tovar homiydan olinadimi?')) { const lot = S.lots.find(x => x.id === '${l.id}'); if(lot) { lot.invId = ''; save(); render(); } }">Bekor qilish</button></td>`;
+                        row += `<td class="r" style="white-space:nowrap;">`;
+                        row += `<button class="b b-sm" style="margin-right:4px;" title="Foizni tahrirlash" onclick="const newPct = prompt('${esc(l.name)} uchun yangi foyda ulushini kiriting (%):', '${pct}'); if(newPct !== null && newPct !== '') { const lot = S.lots.find(x => x.id === '${l.id}'); if(lot) { lot.invPct = +newPct; save(); render(); } }">✏️ Tahrir</button>`;
+                        row += `<button class="b b-sm b-out" title="Homiy ro'yxatidan olib tashlash" onclick="if(confirm('Bu tovar homiydan olinadimi?')) { const lot = S.lots.find(x => x.id === '${l.id}'); if(lot) { lot.invId = ''; save(); render(); } }">❌ Bekor</button>`;
+                        row += `</td>`;
                     }
                     row += `</tr>`;
                     return row;
@@ -899,14 +903,16 @@ const V = {
             return html;
         }
 
-        if (!isBoss) {
-            return `<div class="c"><div class="mu" style="color:var(--tp);padding:10px;background:#0b1120;border-radius:8px;margin-bottom:14px">⚠️ Siz bu bo'limda faqat Hamkorlar hisobotini kuzatishingiz mumkin.</div></div>`;
+        let mainHtml = `<div class="g2">`;
+        
+        if (isBoss) {
+            mainHtml += `<div class="c"><h3>➕ Yangi Homiy qo'shish</h3>`;
+            mainHtml += `<label>Homiy ism-sharifi<input id="invNm" placeholder="Firdavs..."></label>`;
+            mainHtml += `<label>Telefon raqami<input id="invPh" placeholder="+996..."></label>`;
+            mainHtml += `<button class="b" style="width:100%;margin-top:6px" onclick="addInvestor()">Ro'yxatdan o'tkazish</button></div>`;
+        } else {
+            mainHtml += `<div class="c"><div class="mu" style="color:var(--tp);padding:10px;background:#0b1120;border-radius:8px;">⚠️ Siz bu bo'limda faqat Hamkorlar hisobotini kuzatishingiz mumkin. Homiy qo'shishga ruxsat yo'q.</div></div>`;
         }
-
-        let mainHtml = `<div class="g2"><div class="c"><h3>➕ Yangi Homiy qo'shish</h3>`;
-        mainHtml += `<label>Homiy ism-sharifi<input id="invNm" placeholder="Firdavs..."></label>`;
-        mainHtml += `<label>Telefon raqami<input id="invPh" placeholder="+996..."></label>`;
-        mainHtml += `<button class="b" style="width:100%;margin-top:6px" onclick="addInvestor()">Ro'yxatdan o'tkazish</button></div>`;
         
         mainHtml += `<div class="c"><h3>🤝 Homiylar Ro'yxati va Balansi</h3>`;
         if ((S.invs || []).length > 0) {
