@@ -795,7 +795,7 @@ const V = {
         </div>` : `<div class="c">${tr("startImp")}</div>`);
     },
 
-        inv() {
+      inv() {
         const isBoss = role === "boss";
         if (!S.invs) S.invs = [];
 
@@ -808,8 +808,15 @@ const V = {
             
             const myLots = S.lots.filter(l => l.invId === inv.id);
             myLots.forEach(l => {
+                const sq = sold(l, null);
+                const orig = sq + tot(l);
+                const uCost = orig > 0 ? (+l.buy || 0) / orig : 0;
+                const rev = sq * (+l.pOpt || 0);
+                const prof = rev - (sq * uCost);
+                const pct = l.invPct !== undefined ? +l.invPct : 100;
+                
                 totCost += (+l.buy || 0);
-                totRev += (sold(l, null) * (+l.pOpt || 0));
+                totRev += (sq * uCost) + (prof * (pct / 100));
             });
             
             const freeBal = totIn - totOut - totCost + totRev;
@@ -823,7 +830,7 @@ const V = {
             html += st("ERKIN BALANSI", freeBal);
             html += `</div><div class="g2" style="margin-top:14px">`;
             html += st("Tovarlardagi xarajat (Band pul)", totCost);
-            html += st("Sotuvdan qaytgan tushum (Optom)", totRev);
+            html += st("Foydadan tushgan ulush (Qaytdi)", totRev);
             html += `</div>`;
             
             if (isBoss) {
@@ -837,32 +844,38 @@ const V = {
                 html += `<button class="b b-bad" style="flex:1" onclick="invMoney('${inv.id}', 'out')">📤 Yechib oldi (-)</button>`;
                 html += `</div></div>`;
             } else {
-                html += `<div class="c" style="background:#0b1120;margin-top:14px"><p class="mu" style="margin:0">⚠️ Menejerlar faqat hisobotni ko'rishi mumkin.</p ></div>`;
+                html += `<div class="c" style="background:#0b1120;margin-top:14px"><p class="mu" style="margin:0">⚠️ Menejerlar faqat hisobotni ko'rishi mumkin.</p></div>`;
             }
             
             html += `<h4 style="margin-top:18px">📦 Homiyga biriktirilgan tovarlar:</h4>`;
             
             if (isBoss) {
-                html += `<div class="row" style="margin-bottom:12px">`;
-                html += `<label style="flex:3">Tovarni tanlab, homiyga biriktirish (Faqat tayyor tovarlar)`;
-                html += `<select id="linkLotToInv"><option value="">-- Tovarni tanlang --</option>`;
+                html += `<div class="row" style="margin-bottom:12px; align-items:flex-end;">`;
+                html += `<label style="flex:2">Tovarni tanlang<br><select id="linkLotToInv"><option value="">-- Tanlang --</option>`;
                 html += S.lots.filter(l => l.status !== "transit" && l.invId !== inv.id).map(l => `<option value="${l.id}">${esc(l.name)} (Qoldiq: ${tot(l)} dona)</option>`).join("");
                 html += `</select></label>`;
-                html += `<button class="b" style="margin-bottom:6px" onclick="const lotId = $('linkLotToInv').value; if(lotId) { const l = S.lots.find(x => x.id === lotId); if(l) { l.invId = '${inv.id}'; save(); render(); } }">➕ Biriktirish</button>`;
+                html += `<label style="flex:1; margin-left:8px;">Foyda ulushi %<br><input id="invPctVal" type="number" value="50"></label>`;
+                html += `<button class="b" style="margin-left:8px; margin-bottom:2px;" onclick="const lotId = $('linkLotToInv').value; const pct = val('invPctVal'); if(lotId) { const l = S.lots.find(x => x.id === lotId); if(l) { l.invId = '${inv.id}'; l.invPct = pct; save(); render(); } }">➕ Biriktirish</button>`;
                 html += `</div>`;
             }
             
             if (myLots.length > 0) {
-                html += `<div class="tw"><table><tr><th>Tovar</th><th>Homiy Tikdi</th><th>Sotildi</th><th>Optom narxi</th><th>Bo'shab Qaytdi</th>${isBoss ? '<th></th>' : ''}</tr>`;
+                html += `<div class="tw"><table><tr><th>Tovar</th><th>Homiy Tikdi</th><th>Sotildi</th><th>Foyda Ulushi</th><th>Bo'shab Qaytdi</th>${isBoss ? '<th></th>' : ''}</tr>`;
                 html += myLots.map(l => {
                     const sq = sold(l, null);
                     const tq = tot(l);
-                    const rv = sq * (+l.pOpt || 0);
+                    const orig = sq + tq;
+                    const uCost = orig > 0 ? (+l.buy || 0) / orig : 0;
+                    const rev = sq * (+l.pOpt || 0);
+                    const prof = rev - (sq * uCost);
+                    const pct = l.invPct !== undefined ? +l.invPct : 100;
+                    const ret = (sq * uCost) + (prof * (pct / 100));
+                    
                     let row = `<tr><td><b>${esc(l.name)}</b><br><span class="mu">${tq} dona</span></td>`;
                     row += `<td><b style="color:var(--bad)">-${f(l.buy)} ${S.cur}</b></td>`;
                     row += `<td>${sq} dona</td>`;
-                    row += `<td class="mu">${f(l.pOpt)} ${S.cur}</td>`;
-                    row += `<td><b style="color:var(--ok)">+${f(rv)} ${S.cur}</b></td>`;
+                    row += `<td class="mu">${pct}%</td>`;
+                    row += `<td><b style="color:var(--ok)">+${f(ret)} ${S.cur}</b></td>`;
                     if (isBoss) {
                         row += `<td class="r"><button class="b b-sm b-out" title="Bekor qilish" onclick="if(confirm('Bu tovar homiydan olinadimi?')) { const lot = S.lots.find(x => x.id === '${l.id}'); if(lot) { lot.invId = ''; save(); render(); } }">Bekor qilish</button></td>`;
                     }
@@ -871,7 +884,7 @@ const V = {
                 }).join("");
                 html += `</table></div>`;
             } else {
-                html += `<p class="mu">Homiyga hali tovar biriktirilmagan.</p >`;
+                html += `<p class="mu">Homiyga hali tovar biriktirilmagan.</p>`;
             }
             
             html += `<h4 style="margin-top:18px">📜 Tranzaksiyalar (Kirim/Chiqim):</h4>`;
@@ -880,7 +893,7 @@ const V = {
                 html += (inv.txs || []).slice().reverse().map(tx => `<tr><td class="mu">${tm(tx.t)}</td><td>${tx.type === 'in' ? '<span class="badge badge-ok">📥 Sarmoya</span>' : '<span class="badge badge-bad">📤 Yechib oldi</span>'}</td><td><b style="color:${tx.type === 'in' ? 'var(--ok)' : 'var(--bad)'}">${f(tx.amt)} ${S.cur}</b></td><td class="mu">${esc(tx.note)}</td></tr>`).join("");
                 html += `</table></div>`;
             } else {
-                html += `<p class="mu">Hali tranzaksiyalar yo'q.</p >`;
+                html += `<p class="mu">Hali tranzaksiyalar yo'q.</p>`;
             }
             html += `</div>`;
             return html;
@@ -901,13 +914,21 @@ const V = {
             mainHtml += (S.invs || []).map(inv => {
                 let totIn = 0, totOut = 0, totCost = 0, totRev = 0;
                 (inv.txs || []).forEach(tx => { if(tx.type === 'in') totIn += tx.amt; else totOut += tx.amt; });
-                S.lots.filter(l => l.invId === inv.id).forEach(l => { totCost += (+l.buy || 0); totRev += (sold(l, null) * (+l.pOpt || 0)); });
+                S.lots.filter(l => l.invId === inv.id).forEach(l => { 
+                    const sq = sold(l, null);
+                    const orig = sq + tot(l);
+                    const uCost = orig > 0 ? (+l.buy || 0) / orig : 0;
+                    const prof = (sq * (+l.pOpt || 0)) - (sq * uCost);
+                    const pct = l.invPct !== undefined ? +l.invPct : 100;
+                    totCost += (+l.buy || 0); 
+                    totRev += (sq * uCost) + (prof * (pct / 100)); 
+                });
                 const freeBal = totIn - totOut - totCost + totRev;
                 return `<tr><td><span class="partner-link" onclick="window.activeInvId='${inv.id}';render()">🤝 ${esc(inv.name)} ➔</span></td><td><b style="color:var(--mu)">${f(totIn)} ${S.cur}</b></td><td><b style="color:${freeBal >= 0 ? 'var(--ac)' : 'var(--bad)'}">${f(freeBal)} ${S.cur}</b></td></tr>`;
             }).join("");
             mainHtml += `</table></div>`;
         } else {
-            mainHtml += `<p class="mu">Hozircha homiylar yo'q.</p >`;
+            mainHtml += `<p class="mu">Hozircha homiylar yo'q.</p>`;
         }
         mainHtml += `</div></div>`;
         
